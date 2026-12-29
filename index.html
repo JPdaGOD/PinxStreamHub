@@ -1,0 +1,162 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamHub // Personal Modern Theater</title>
+  <link rel="icon" type="image/jpeg" href="/images/logo.jpg" />
+  <style>
+    :root { --bg: #09090f; --surface: #12121c; --accent: #ff2a85; --glow: rgba(255,42,133,0.35); --text: #f4f4f8; --muted: #9898b0; --border: rgba(255,255,255,0.08); }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; overflow-x: hidden; }
+    header { position: sticky; top: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 28px; background: rgba(9,9,15,0.95); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img.icon { height: 50px; width: 50px; object-fit: cover; border-radius: 10px; border: 1px solid var(--accent); box-shadow: 0 0 12px var(--glow); }
+    .brand img.wm { height: 46px; object-fit: contain; mix-blend-mode: lighten; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 6px 14px; border-radius: 20px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+    .tab.active, .tab:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+    input#searchInput { background: rgba(255,255,255,0.07); border: 1px solid var(--border); color: var(--text); padding: 7px 14px; border-radius: 20px; width: 220px; outline: none; }
+    button.btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    button.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 18px var(--glow); }
+    main { padding: 24px 28px 60px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+    .card { background: var(--surface); border-radius: 10px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; }
+    .card:hover { transform: translateY(-5px) scale(1.02); border-color: var(--accent); }
+    .card img { width: 100%; aspect-ratio: 16/9; height: auto; object-fit: cover; background: #181824; display: block; }
+    .card-info { padding: 10px; }
+    .card-title { font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+    .loader { text-align: center; padding: 30px; color: var(--muted); font-weight: 600; }
+    .modal-bg { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; padding: 20px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 920px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 22px; }
+    .player { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+    .player iframe, .player video { width: 100%; height: 100%; border: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/images/logo.jpg" class="icon" /><img src="/images/wordmark.jpg" class="wm" /></div>
+    <div class="tabs">
+      <button class="tab active" onclick="setCat('jpinx', this)">J.Pinx Home</button><button class="tab" onclick="setCat('all', this)">All Movies & TV</button>
+      <button class="tab" onclick="setCat('movies', this)">Movies</button>
+      <button class="tab" onclick="setCat('tv', this)">TV Series</button>
+      <button class="tab" onclick="setCat('crime', this)">True Crime</button>
+      <button class="tab" onclick="setCat('horror', this)">Horror</button>
+      <button class="tab" onclick="setCat('scifi', this)">Sci-Fi</button>
+      <button class="tab" onclick="setCat('comedy', this)">Comedy</button>
+      <button class="tab" onclick="setCat('romance', this)">Romance</button>
+      <button class="tab" onclick="setCat('action', this)">Action</button>
+      <button class="tab" onclick="setCat('docs', this)">Docs</button>
+      <button class="tab" onclick="setCat('anime', this)">Anime</button>
+      <button class="tab" onclick="setCat('local', this)">Hard Drive</button>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <input type="text" id="searchInput" placeholder="Search titles..." />
+      <button class="btn" onclick="openFolderModal()">Drive Folder</button>
+    </div>
+  </header>
+  <main>
+    <div class="grid" id="feedGrid"></div>
+    <div class="loader" id="scrollLoader">Loading more titles...</div>
+  </main>
+  <div class="modal-bg" id="playerModal" onclick="if(event.target===this)closePlayer()">
+    <div class="modal">
+      <button class="btn" style="float:right;" onclick="closePlayer()">✕ Close</button>
+      <div class="player" id="playerBox"></div>
+      <h2 id="mTitle" style="margin-bottom:8px;"></h2>
+      <p id="mDesc" style="color:#ccc;line-height:1.5;"></p>
+    </div>
+  </div>
+  <div class="modal-bg" id="folderModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal" style="max-width:480px;">
+      <h3 style="margin-bottom:10px;">4TB Hard Drive / Local Video Folder</h3>
+      <input type="text" id="folderInput" placeholder="D:\Movies" style="width:100%;padding:10px;border-radius:8px;border:1px solid #333;background:#09090f;color:#fff;margin-bottom:12px;" />
+      <button class="btn btn-primary" style="width:100%;" onclick="saveFolder()">Save & Scan Folder</button>
+    </div>
+  </div>
+  <script>
+    let page = 1, cat = 'jpinx', query = '', loading = false, done = false, seen = new Set();
+    async function fetchMore(reset = false) {
+      if (loading || (done && !reset)) return;
+      if (reset) { page = 1; done = false; seen.clear(); document.getElementById('feedGrid').innerHTML = ''; }
+      loading = true;
+      const loader = document.getElementById('scrollLoader');
+      loader.textContent = 'Loading more titles...';
+      try {
+        const res = await fetch('/api/feed?page=' + page + '&cat=' + cat + '&q=' + encodeURIComponent(query));
+        const data = await res.json();
+        const grid = document.getElementById('feedGrid');
+        if (!data.items || !data.items.length) { done = true; loader.textContent = 'End of catalog'; loading = false; return; }
+        const groups = {};
+        data.items.forEach(it => {
+          if (seen.has(it.id)) return;
+          seen.add(it.id);
+          const g = it.genre || 'Featured';
+          if (!groups[g]) groups[g] = [];
+          groups[g].push(it);
+        });
+        Object.keys(groups).forEach(gName => {
+          let secGrid = document.querySelector('[data-group="' + gName + '"]');
+          if (!secGrid) {
+            const hdr = document.createElement('h2');
+            hdr.textContent = gName;
+            hdr.style.cssText = 'grid-column:1/-1;font-size:1.25rem;margin:18px 0 6px;border-left:4px solid var(--accent);padding-left:10px;';
+            grid.appendChild(hdr);
+            secGrid = document.createElement('div');
+            secGrid.className = 'grid';
+            secGrid.style.gridColumn = '1/-1';
+            secGrid.setAttribute('data-group', gName);
+            grid.appendChild(secGrid);
+          }
+          groups[gName].forEach(it => {
+            const c = document.createElement('div');
+            c.className = 'card';
+            c.innerHTML = '<img src="' + it.poster + '" loading="lazy" /><div class="card-info"><div class="card-title">' + it.title + '</div><div style="font-size:0.78rem;color:#888;">' + it.year + '</div></div>';
+            c.onclick = () => playItem(it);
+            secGrid.appendChild(c);
+          });
+        });
+        page++; loading = false;
+        loader.innerHTML = '<button class="btn" onclick="fetchMore(false)">Load More Titles</button>';
+        if (document.body.offsetHeight <= window.innerHeight + 100 && page <= 3) fetchMore(false);
+      } catch (e) {
+        loading = false;
+        loader.innerHTML = '<button class="btn" onclick="fetchMore(false)">Retry Loading More</button>';
+      }
+    }
+    window.addEventListener('scroll', () => { if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 600) fetchMore(false); });
+    function setCat(c, btn) { cat = c; document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); btn.classList.add('active'); fetchMore(true); }
+    function playItem(it) {
+      document.getElementById('mTitle').textContent = it.title;
+      document.getElementById('mDesc').textContent = it.overview;
+      const p = document.getElementById('playerBox');
+      if (it.media_type === 'local') {
+        p.innerHTML = '<video src="/local_video/' + encodeURIComponent(it.id) + '" controls autoplay></video>';
+      } else {
+        p.innerHTML = '<iframe src="https://www.youtube.com/embed/' + it.id + '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+      }
+      document.getElementById('playerModal').classList.add('open');
+    }
+    function closePlayer() { document.getElementById('playerModal').classList.remove('open'); document.getElementById('playerBox').innerHTML = ''; }
+    async function openFolderModal() { const d = await (await fetch('/api/config')).json(); document.getElementById('folderInput').value = d.local_folder || ''; document.getElementById('folderModal').classList.add('open'); }
+    async function saveFolder() { await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ local_folder: document.getElementById('folderInput').value }) }); document.getElementById('folderModal').classList.remove('open'); fetchMore(true); }
+    let st;
+    document.getElementById('searchInput').addEventListener('input', e => { clearTimeout(st); query = e.target.value.trim(); st = setTimeout(() => fetchMore(true), 350); });
+    fetchMore(true);
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
