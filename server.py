@@ -135,9 +135,33 @@ def api_stream(vid):
     if not lines:
         return jsonify({"error": res.stderr.strip() or "No stream URL returned"}), 500
     return jsonify({"url": lines[0]})
+FAV_FILE = "favorites.json"
+
+def load_favs():
+    if os.path.exists(FAV_FILE):
+        with open(FAV_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+@app.route("/api/favorites", methods=["GET", "POST"])
+def api_favorites():
+    favs = load_favs()
+    if request.method == "POST":
+        item = request.get_json(silent=True) or {}
+        vid = item.get("id")
+        if any(x.get("id") == vid for x in favs):
+            favs = [x for x in favs if x.get("id") != vid]
+        else:
+            item["genre"] = "Crysi's Saved Favorites"
+            favs.insert(0, item)
+        with open(FAV_FILE, "w", encoding="utf-8") as f:
+            json.dump(favs, f, indent=2)
+        return jsonify({"ok": True, "favorites": favs})
+    return jsonify({"favorites": favs})
 if __name__ == "__main__":
     threading.Timer(1.2, lambda: webbrowser.open("http://127.0.0.1:5050")).start()
     app.run(host="0.0.0.0", port=5050, debug=False)
+
 
 
 
